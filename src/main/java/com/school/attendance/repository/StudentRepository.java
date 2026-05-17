@@ -9,6 +9,7 @@ import java.util.List;
 public interface StudentRepository extends JpaRepository<Student, Long> {
 
     List<Student> findBySectionIdAndAcademicYearId(Long sectionId, Long academicYearId);
+    boolean existsByRollNumberAndSectionIdAndAcademicYearId(Integer rollNumber, Long sectionId, Long academicYearId);
 
     long countBySectionIdAndAcademicYearId(Long sectionId, Long academicYearId);
 

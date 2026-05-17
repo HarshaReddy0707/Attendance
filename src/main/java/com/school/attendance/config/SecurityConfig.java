@@ -4,6 +4,7 @@ import com.school.attendance.security.JwtFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -35,20 +36,35 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
         http
+                // 1. CORS & CSRF Configuration
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
 
+                // 2. Authorization Rules
                 .authorizeHttpRequests(auth -> auth
+                        // Frontend nunchi oche preflight OPTIONS requests ni allow cheyyadaniki
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        
+                        // Backend errors vachinappudu 403 rakunda actual error chudataniki
+                        .requestMatchers("/error").permitAll()
+                        
+                        // Login endpoints ki security oddu
                         .requestMatchers("/auth/**").permitAll()
+                        
+                        // Role based access
                         .requestMatchers("/teacher/**").hasAuthority("ROLE_TEACHER")
                         .requestMatchers("/admin/**").hasAuthority("ROLE_ADMIN")
+                        
+                        // Migilina vaatiki token compulsory
                         .anyRequest().authenticated()
                 )
 
+                // 3. Stateless Session (JWT vadutunnam kabatti)
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 );
 
+        // 4. Register Custom JWT Filter
         http.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
@@ -72,6 +88,7 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
+        // Nee database lo unna encrypted (hashed) passwords kosam idi compulsory
         return new BCryptPasswordEncoder();
     }
 

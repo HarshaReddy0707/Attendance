@@ -24,7 +24,7 @@ public class JwtFilter extends OncePerRequestFilter {
     @Autowired
     private CustomUserDetailsService userDetailsService;
 
-    @Override
+@Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain)
@@ -38,7 +38,15 @@ public class JwtFilter extends OncePerRequestFilter {
             return;
         }
 
+        // ADD THIS: Skip CORS Preflight OPTIONS requests entirely
+        if (request.getMethod().equalsIgnoreCase("OPTIONS")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         String authHeader = request.getHeader("Authorization");
+
+        // ... rest of your existing filter code ...
 
         String username = null;
         String token = null;

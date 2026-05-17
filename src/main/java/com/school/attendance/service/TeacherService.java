@@ -6,9 +6,12 @@ import com.school.attendance.repository.*;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.stream.Collectors;
 
 @Service
@@ -42,7 +45,8 @@ public class TeacherService {
                 .collect(Collectors.toList());
     }
 
-    // 🔹 Submit Attendance
+    // 🔹 Submit or Update Attendance
+    @Transactional
     public AttendanceSummaryResponse submitAttendance(AttendanceRequest request) {
 
         AcademicYear activeYear = academicYearRepository
@@ -53,16 +57,24 @@ public class TeacherService {
         Long sectionId = request.getSectionId();
         LocalDate date = request.getDate();
 
-        // Check if already submitted
-        if (!attendanceRepository
+        // 1. Paatha attendance records emaina unte techukundam
+        List<Attendance> existingPresent = attendanceRepository
                 .findByStudentSectionIdAndDateAndStatusAndAcademicYearId(
                         sectionId, date, "P", academicYearId
-                ).isEmpty()) {
+                );
+        List<Attendance> existingAbsent = attendanceRepository
+                .findByStudentSectionIdAndDateAndStatusAndAcademicYearId(
+                        sectionId, date, "A", academicYearId
+                );
 
-            throw new RuntimeException("Attendance already submitted for this date");
-        }
+        // 2. Paatha records ni delete cheseddam
+        attendanceRepository.deleteAll(existingPresent);
+        attendanceRepository.deleteAll(existingAbsent);
+        
+        // 🔹 IDI KOTHA LINE: Hibernate ni force chesi ippude DB nunchi delete chesela chesthundi
+        attendanceRepository.flush(); 
 
-        // Save attendance
+        // 3. Kotha attendance ni save cheddam
         for (AttendanceRequest.StudentAttendance sa : request.getAttendanceList()) {
 
             Student student = new Student();
@@ -76,8 +88,9 @@ public class TeacherService {
 
             attendanceRepository.save(attendance);
         }
+        
 
-        // Calculate summary
+        // 4. Calculate summary
         long totalStrength = studentRepository
                 .countBySectionIdAndAcademicYearId(sectionId, academicYearId);
 
@@ -101,12 +114,30 @@ public class TeacherService {
                         ))
                         .collect(Collectors.toList());
 
-       
         return new AttendanceSummaryResponse(
-        totalStrength,
-        totalPresent,
-        totalAbsent,
-        absentStudents
-);
+                totalStrength,
+                totalPresent,
+                totalAbsent,
+                absentStudents
+        );
+    }
+
+    // 🔹 Get Today's Attendance Record (Idi Actual Logic!)
+    public Map<Long, String> getAttendanceRecord(Long sectionId, LocalDate date) {
+        AcademicYear activeYear = academicYearRepository.findByActiveTrue()
+                .orElseThrow(() -> new RuntimeException("No active academic year"));
+
+        // Eroju unna P (Present) and A (Absent) records ni database nunchi thechukundam
+        List<Attendance> present = attendanceRepository
+                .findByStudentSectionIdAndDateAndStatusAndAcademicYearId(sectionId, date, "P", activeYear.getId());
+        List<Attendance> absent = attendanceRepository
+                .findByStudentSectionIdAndDateAndStatusAndAcademicYearId(sectionId, date, "A", activeYear.getId());
+
+        // Frontend ki pampadaniki oka Map (Dictionary) laaga ready cheddam
+        Map<Long, String> attendanceMap = new HashMap<>();
+        present.forEach(a -> attendanceMap.put(a.getStudent().getId(), "P"));
+        absent.forEach(a -> attendanceMap.put(a.getStudent().getId(), "A"));
+
+        return attendanceMap;
     }
 }

@@ -33,6 +33,7 @@ public class AdminService {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+    
     @Autowired
     private ClassRepository classRepository;
 
@@ -61,7 +62,7 @@ public class AdminService {
     }
 
     // ===============================
-    // Add Student
+    // Add Student (With Roll Number Validation)
     // ===============================
     public Student addStudent(StudentRequest request){
 
@@ -69,19 +70,33 @@ public class AdminService {
                 .findByActiveTrue()
                 .orElseThrow(() -> new RuntimeException("No active academic year"));
 
-        request.setAcademicYear(activeYear);
+        // 🔹 1. Roll Number Validation: Already exist ayyindo ledo check chesthunnam
+        boolean isRollNoTaken = studentRepository.existsByRollNumberAndSectionIdAndAcademicYearId(
+                request.getRollNumber(),
+                request.getSectionId(),
+                activeYear.getId()
+        );
 
-        // Validate class
-        if(request.getClass() == null){
-            throw new RuntimeException("Class is required");
+        if (isRollNoTaken) {
+            // Roll number already unte ee error throw chestham
+            throw new RuntimeException("This Roll Number is already assigned in this Section!");
         }
 
-        // Validate section
-        if(request.getSectionId() == null){
-            throw new RuntimeException("Section is required");
-        }
+        // 🔹 2. Anni correct ga unte Student ni save chestham
+        com.school.attendance.model.Class schoolClass = classRepository.findById(request.getClassId())
+                .orElseThrow(() -> new RuntimeException("Class not found"));
 
-        return studentRepository.save(request);
+        Section section = sectionRepository.findById(request.getSectionId())
+                .orElseThrow(() -> new RuntimeException("Section not found"));
+
+        Student student = new Student();
+        student.setName(request.getName());
+        student.setRollNumber(request.getRollNumber());
+        student.setSchoolClass(schoolClass);
+        student.setSection(section);
+        student.setAcademicYear(activeYear);
+
+        return studentRepository.save(student);
     }
 
     // ===============================
@@ -110,28 +125,6 @@ public class AdminService {
                 percentage
         );
     }
-    public Student addStudent1(StudentRequest request){
-
-    AcademicYear activeYear = academicYearRepository
-            .findByActiveTrue()
-            .orElseThrow(() -> new RuntimeException("No active academic year"));
-
-    com.school.attendance.model.Class schoolClass = classRepository.findById(request.getClassId())
-            .orElseThrow(() -> new RuntimeException("Class not found"));
-
-    Section section = sectionRepository.findById(request.getSectionId())
-            .orElseThrow(() -> new RuntimeException("Section not found"));
-
-    Student student = new Student();
-
-    student.setName(request.getName());
-    student.setRollNumber(request.getRollNumber());
-    student.setSchoolClass(schoolClass);
-    student.setSection(section);
-    student.setAcademicYear(activeYear);
-
-    return studentRepository.save(student);
-}
 
     // ===============================
     // Admin Dashboard
@@ -156,6 +149,5 @@ public class AdminService {
                 present,
                 absent
         );
-
     }
 }

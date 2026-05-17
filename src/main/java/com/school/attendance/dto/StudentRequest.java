@@ -1,7 +1,5 @@
 package com.school.attendance.dto;
 
-import com.school.attendance.model.AcademicYear;
-
 import lombok.Getter;
 import lombok.Setter;
 
@@ -16,10 +14,5 @@ public class StudentRequest {
     private Long classId;
 
     private Long sectionId;
-
-    public void setAcademicYear(AcademicYear activeYear) {
-        
-        throw new UnsupportedOperationException("Unimplemented method 'setAcademicYear'");
-    }
 
 }
